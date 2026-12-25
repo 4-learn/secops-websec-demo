@@ -1,0 +1,37 @@
+# 第 11 格：把這門課學到的洞寫成 Semgrep 規則，CI 每次都檢查
+rules:
+  - id: sql-fstring
+    message: SQL 用 f-string 拼接（第 3、4 格）：改用 ? 參數
+    severity: ERROR
+    languages: [python]
+    pattern-either:
+      - pattern: $DB.execute(f"...")
+      - pattern: $DB.executescript(f"...")
+      - pattern: run_sql(f"...")
+      - patterns:
+          - pattern: |
+              $SQL = f"..."
+              ...
+              run_sql($SQL)
+  - id: html-unescaped
+    message: 使用者輸入直接放進 HTML（第 5 格）：先 html.escape
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern-inside: |
+          @app.get(..., response_class=HTMLResponse)
+          def $F(..., $X: str = ..., ...):
+            ...
+      - pattern: return f"...{$X}..."
+  - id: cors-wildcard-credentials
+    message: CORS 允許任何來源又帶 cookie（第 10 格）
+    severity: ERROR
+    languages: [python]
+    pattern: $APP.add_middleware(CORSMiddleware, ..., allow_origins=["*"], ..., allow_credentials=True, ...)
+  - id: cookie-no-httponly
+    message: set_cookie 沒有 httponly=True（第 6 格）
+    severity: WARNING
+    languages: [python]
+    patterns:
+      - pattern: $R.set_cookie(...)
+      - pattern-not: $R.set_cookie(..., httponly=True, ...)

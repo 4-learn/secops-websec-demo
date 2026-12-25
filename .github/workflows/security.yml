@@ -1,0 +1,48 @@
+# 第 11 格：每個 PR 都跑三道安全檢查；任何一道失敗就紅燈
+#   1. Semgrep：用 rules/websec.yml 找程式裡的洞（SQL 拼接、未轉義、CORS、cookie）
+#   2. 動態測試：把修補版起起來，用這門課的 payload 再打一次（攻擊要失敗、正常功能要成功）
+#   3. ZAP baseline：被動掃描安全標頭等設定
+name: Security
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install semgrep==1.190.0
+      - name: 掃描要上線的程式（修補版、kev-api）
+        run: semgrep scan --config rules/websec.yml --error --metrics=off shopmart-fixed kev-api
+  dynamic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - name: 起修補版
+        run: |
+          cd shopmart-fixed && SHOP_DB=/tmp/f.db python -c "import init_db"
+          SHOP_DB=/tmp/f.db JWT_SECRET=$(python -c 'import secrets;print(secrets.token_urlsafe(32))') nohup python -m uvicorn main:app --port 8101 &
+          sleep 3
+      - name: 用課堂 payload 再打一次
+        run: bash ci/retest.sh http://localhost:8101
+  zap:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r requirements.txt
+      - name: 起修補版（綁 0.0.0.0 讓 ZAP 容器連得到）
+        run: |
+          cd shopmart-fixed && SHOP_DB=/tmp/f.db python -c "import init_db"
+          SHOP_DB=/tmp/f.db JWT_SECRET=$(python -c 'import secrets;print(secrets.token_urlsafe(32))') nohup python -m uvicorn main:app --host 0.0.0.0 --port 8101 &
+          sleep 3
+      - name: ZAP baseline（被動掃描）
+        run: |
+          docker run --rm --network host -v $PWD:/zap/wrk:rw ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:8101/ -c ci/zap-rules.tsv -I -J zap.json | tail -25
