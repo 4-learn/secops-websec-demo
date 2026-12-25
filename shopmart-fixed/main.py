@@ -58,7 +58,10 @@ def home():
 @app.get("/search")
 def search(name: str = ""):
     # 第 4 格：? 佔位符，輸入永遠只是「資料」，不會變成 SQL 的一部分
-    return {"results": query("SELECT id, name, price FROM products WHERE name LIKE ?", (f"%{name}%",))}
+    # 「加速」：改回字串拼接（示範 PR：CI 應該擋下來）
+    con = sqlite3.connect(DB)
+    rows = con.execute(f"SELECT id, name, price FROM products WHERE name LIKE '%{name}%'").fetchall()
+    return {"results": [dict(zip(["id", "name", "price"], r)) for r in rows]}
 
 
 @app.get("/greet", response_class=HTMLResponse)
