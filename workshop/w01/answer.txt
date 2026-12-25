@@ -1,0 +1,6 @@
+1 A03 Injection：搜尋框輸入 ' OR 1=1 就列出所有商品
+2 A07 Identification and Authentication Failures：登入可以無限次嘗試密碼
+3 A01 Broken Access Control：改網址上的訂單編號就看到別人的訂單
+4 A03 Injection：留言板的留言會執行 JavaScript
+5 A06 Vulnerable and Outdated Components：用了有 KEV 漏洞的 starlette 舊版
+6 A01 Broken Access Control：JWT 的 key 是 secret，被猜到後偽造成 admin
